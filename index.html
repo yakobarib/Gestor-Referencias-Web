@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestor de Referencias</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: cabecera con buscador, pestañas por vista, tabla densa + panel de detalle de trazabilidad */
+:root{
+  --bg:#F4F4F4; --surface:#fff; --surface2:#F4F4F4; --ink:#002D5A; --muted:#4a5568; --line:#D8D8D8;
+  --accent:#E20613; --accent-dim:rgba(226,6,19,.08); --accent-soft:rgba(226,6,19,.06);
+  --ok:#2e7d32; --ok-bg:rgba(46,125,50,.12); --info:#002D5A; --info-bg:rgba(0,45,90,.1);
+  --warn:#b45309; --warn-bg:rgba(180,83,9,.12); --bad:#d00014; --bad-bg:rgba(208,0,20,.1); --off:#4a5568; --off-bg:#e8e8e8;
+  --shadow-float:0 4px 16px rgba(15,23,42,.08),0 1px 3px rgba(15,23,42,.06);
+  --f-head:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --f-body:var(--f-head); --f-mono:var(--f-head);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e0f11; --surface:#16181c; --surface2:#1e2128; --ink:#e8eaf0; --muted:#9aa1b2; --line:#2a2d35;
+  --accent:#E20613; --accent-dim:rgba(226,6,19,.12); --accent-soft:rgba(226,6,19,.1);
+  --ok:#4caf7d; --ok-bg:rgba(76,175,125,.14); --info:#5b8def; --info-bg:rgba(91,141,239,.14);
+  --warn:#f59e0b; --warn-bg:rgba(245,158,11,.14); --bad:#ff2b36; --bad-bg:rgba(255,43,54,.14); --off:#9aa1b2; --off-bg:#1e2128;
+  --shadow-float:0 4px 20px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e0f11; --surface:#16181c; --surface2:#1e2128; --ink:#e8eaf0; --muted:#9aa1b2; --line:#2a2d35;
+  --accent:#E20613; --accent-dim:rgba(226,6,19,.12); --accent-soft:rgba(226,6,19,.1);
+  --ok:#4caf7d; --ok-bg:rgba(76,175,125,.14); --info:#5b8def; --info-bg:rgba(91,141,239,.14);
+  --warn:#f59e0b; --warn-bg:rgba(245,158,11,.14); --bad:#ff2b36; --bad-bg:rgba(255,43,54,.14); --off:#9aa1b2; --off-bg:#1e2128;
+  --shadow-float:0 4px 20px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3); color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{overflow:hidden;background:var(--bg);color:var(--ink);font:13px/1.45 var(--f-body);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.app-shell{height:100vh;height:100dvh;display:flex;gap:14px;padding:14px}
+.sidebar{width:236px;flex-shrink:0;display:flex;flex-direction:column;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-float);padding:18px 14px;overflow-y:auto}
+.sidebar-brand{display:flex;align-items:center;gap:10px;padding:0 4px}
+.brand-logo{width:40px;height:23px;flex-shrink:0;display:block}
+.brand-logo .ad-logo-letters{fill:var(--ink)}
+.logo-text{font-weight:800;font-size:16px;letter-spacing:-.5px;line-height:1.15;white-space:nowrap}
+.logo-sub{font-size:10px;color:var(--muted);margin-top:-1px;white-space:nowrap;text-transform:uppercase}
+.sidebar-footer{padding-top:14px;border-top:1px solid var(--line);text-align:center}
+.sidebar-footer p{margin:0;font-size:10px;line-height:1.6;color:var(--muted)}
+.sidebar-footer p span{color:var(--ink);font-weight:600}
+.app-version-badge{display:inline-block;margin-top:6px;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.app-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.app-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 6px 18px;flex:none;flex-wrap:wrap}
+.app-header h2{margin:0;font-size:19px;font-weight:700}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.icon-btn{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .2s;box-shadow:var(--shadow-float)}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+#view{flex:1;min-height:0;overflow:auto;position:relative}
+#foot{flex:none;margin:6px 2px;font-size:11px}
+.kpis{display:flex;flex-wrap:wrap;gap:6px}
+.kpi{border:1px solid var(--line);background:var(--surface);padding:5px 12px;border-radius:8px;font-size:11px;color:var(--muted)}
+.kpi b{color:var(--ink);font-weight:700;margin-right:4px}
+nav{display:flex;flex-direction:column;gap:2px;flex:1}
+nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:8px;background:none;font:600 13px var(--f-body);color:var(--muted);text-align:left;cursor:pointer;white-space:nowrap;transition:all .15s}
+nav button:hover{color:var(--ink);background:var(--surface2)}
+nav button[aria-selected=true]{color:var(--accent);background:var(--accent-dim)}
+.nav-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:16px}
+.tab-n{margin-left:auto;font-size:10px;font-weight:700;line-height:16px;padding:0 7px;border-radius:10px;background:var(--surface2);color:var(--muted)}
+nav button[aria-selected=true] .tab-n{background:var(--accent);color:#fff}
+nav button:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,tr[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding-block:14px 10px;align-items:center;position:sticky;top:0;z-index:6;background:var(--bg)}
+input[type=search],select{background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:13px var(--f-body);min-width:0}
+input[type=search]{flex:1 1 260px;max-width:460px}
+.count{color:var(--muted);font-size:12px;margin-left:auto}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th{position:sticky;top:0;background:var(--surface2);text-align:left;font:600 10px var(--f-body);text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{font-size:12px;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tr.row{cursor:pointer}
+tr.row:hover td{background:var(--accent-soft)}
+.mono{font-family:var(--f-mono);font-size:12.5px;white-space:nowrap}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font:500 11px var(--f-body);padding:2px 8px;border-radius:99px;white-space:nowrap;background:var(--off-bg);color:var(--off)}
+.b-ACTIVA,.b-REF{background:var(--ok-bg);color:var(--ok)}
+.b-SUSTITUIDA,.b-CONFIRMADO,.b-REGISTRADO,.b-REBRANDING{background:var(--info-bg);color:var(--info)}
+.b-TEMPORAL,.b-PENDIENTE,.b-PROBABLE,.b-MEDIA,.b-SUSTITUCION{background:var(--warn-bg);color:var(--warn)}
+.b-DESCATALOGADA,.b-FUERA_TARIFA,.b-SIN_SUCESOR,.b-ALTA{background:var(--bad-bg);color:var(--bad)}
+.more{padding:12px;text-align:center;color:var(--muted);font-size:12px}
+.more button{margin-left:8px}
+button.btn{background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:600 12px var(--f-body);cursor:pointer}
+button.btn:hover{border-color:var(--accent)}
+.detail{position:fixed;inset:0 0 0 auto;width:min(440px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 24px #0003;padding:20px max(18px,env(safe-area-inset-right,0px)) 24px 20px;padding-top:calc(20px + env(safe-area-inset-top,0px));overflow-y:auto;z-index:20}
+.detail h2{font:700 18px/1.2 var(--f-head);margin:0 28px 4px 0;word-break:break-word}
+.detail .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px}
+.detail h3{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:20px 0 8px}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:12px}.tl li{position:relative;font-size:13px}.tl li::before{content:'';position:absolute;left:-20px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}.tl .d{font:500 12px var(--f-mono);color:var(--muted)}.tl .k{font-weight:600}.tl .s{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}.hist{color:var(--muted);font-size:12px}.hist b{color:var(--ink);font-weight:500}.tab-n{font-family:var(--f-mono);font-size:11px;color:var(--muted);margin-left:6px}.drop{border:2px dashed var(--line);border-radius:10px;padding:34px 20px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;background:var(--surface);margin-top:14px}.drop.on{border-color:var(--accent);background:var(--accent-soft)}.drop b{font:600 17px var(--f-head)}.drop span{color:var(--muted);max-width:60ch}details.cat{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-top:8px;padding:0 14px}details.cat summary{cursor:pointer;padding:12px 0;list-style:none}details.cat[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}details.cat .tbl{margin-bottom:14px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.card{margin:0;cursor:pointer}.card:hover{border-color:var(--accent)}.chips{display:flex;flex-wrap:wrap;gap:6px}button.link.refv{display:block;border:0;padding:1px 0;width:auto;background:none;color:var(--ink);cursor:pointer;text-align:left}button.link.refv:hover{color:var(--accent);text-decoration:underline}.tbl.lista{overflow:visible}.tbl.lista th{top:var(--barh,58px);z-index:5}.ver{font:500 11px var(--f-mono);color:var(--accent);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:8px;letter-spacing:0;vertical-align:middle}.sub{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:22px 0 8px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.chain{display:flex;flex-direction:column;gap:6px}
+.link{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:none;color:var(--ink);text-align:left;font:13px var(--f-body);cursor:pointer;width:100%}
+.link:hover{border-color:var(--accent)}
+.link .t{color:var(--muted);font-size:12px;flex-basis:100%}
+.grp{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px 14px;margin-bottom:10px}
+.grp header{padding:0 0 8px;display:flex;gap:8px 14px;flex-wrap:wrap;align-items:baseline;justify-content:flex-start}
+.grp header b{font-family:var(--f-head);font-size:15px}
+.grp header span{color:var(--muted);font-size:12px}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.cell{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+.cell small{display:block;color:var(--muted);font-size:11px}
+.cell .mono{display:block;margin-top:2px;white-space:normal;overflow-wrap:anywhere}
+.cell.vac .mono{font-family:var(--f-body);color:var(--muted);font-size:11.5px}
+.note{color:var(--muted);font-size:12px;margin:14px 2px}
+.theme{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);padding:5px 10px;font:12px var(--f-body);cursor:pointer}
+
+/* ── Cabecera común: botones, logo y título (HDR-COMMON) ── */
+.icon-btn,.hdr-chip{box-sizing:border-box;height:36px;min-width:36px;width:auto;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);font:600 12px/1 var(--f-head);letter-spacing:0;text-transform:none;white-space:nowrap;box-shadow:var(--shadow-float);transition:all .2s}
+.icon-btn{cursor:pointer}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent);box-shadow:var(--shadow-float)}
+.icon-btn svg,.hdr-chip svg{width:16px;height:16px;flex-shrink:0}
+.icon-btn.has-text,.hdr-chip{padding:0 12px}
+.icon-btn.is-red,.hdr-chip.is-red,.hdr-chip.err{color:var(--accent);border-color:rgba(226,6,19,.3)}
+.hdr-chip.saved{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent);background:color-mix(in srgb,var(--ok) 8%,var(--surface2))}
+.icon-btn .user-name{text-transform:uppercase;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.header-right,.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;flex-shrink:0}
+.app-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 6px 18px;margin:0;flex-wrap:nowrap}
+.app-header h2{margin:0;font-family:var(--f-head);font-size:19px;font-weight:700;line-height:36px;letter-spacing:0}
+.sidebar-brand{display:flex;align-items:center;gap:10px;height:36px;padding:0 4px;flex-shrink:0}
+.brand-logo{width:42px;height:26.5px;flex-shrink:0;display:block}
+.logo-text,.sidebar-title{line-height:20px !important}
+.logo-sub,.sidebar-sub{line-height:12px !important;margin-top:-2px !important}
+.header-right .kpis{flex-wrap:nowrap}
+/* Etiquetas (KPI) del mismo alto que el botón de tema y agrupadas por tema */
+.kpi{box-sizing:border-box;height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:8px;font:12px/1 var(--f-body);white-space:nowrap}
+.kpi b{font-family:var(--f-head);font-size:13px}
+.kgrupos{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.kgrupo{display:flex;align-items:center;gap:6px}
+.kgrupo+.kgrupo{padding-left:18px;border-left:1px solid var(--line)}
+.kgrupo>i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+button.kpi-btn{cursor:pointer;color:var(--muted);transition:border-color .2s,color .2s}
+button.kpi-btn:hover{border-color:var(--accent);color:var(--accent)}
+.kpi-bad b{color:var(--bad)}.kpi-warn b{color:var(--warn)}.kpi-ok b{color:var(--ok)}
+table.panel td,table.panel th{vertical-align:middle;padding-left:8px;padding-right:8px}table.panel td:first-child{white-space:nowrap}.barcol{width:28%;min-width:70px}
+.hbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--off-bg);gap:1px}
+.seg{display:block;min-width:2px}.s-ok{background:var(--ok)}.s-info{background:var(--info)}.s-warn{background:var(--warn)}.s-bad{background:var(--bad)}.s-off{background:var(--off)}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 2px 0;font-size:11px;color:var(--muted)}
+.ley{display:inline-flex;align-items:center;gap:6px}.ley .seg{display:inline-block;width:10px;height:10px;border-radius:3px;min-width:0}
+.viejo{color:var(--warn);font-weight:700}
+.header-right .kgrupos{flex-wrap:nowrap;gap:0 16px}
+.header-right .kgrupo+.kgrupo{padding-left:16px}
+.header-right .kgrupo>i{display:none}
+@media (max-width:768px){.app-shell{flex-direction:column;padding:8px;gap:8px}.sidebar{width:100%;padding:8px;gap:8px;border-radius:12px}nav{flex-direction:row;overflow-x:auto;flex:none}nav button{width:auto}.sidebar-footer{display:none}.detail{width:100%}}
+</style>
+
+<meta name="robots" content="noindex,nofollow">
+<script>window.ESTATICO=true</script>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="sidebar-brand"><svg class="brand-logo" viewBox="230 120 1332 840" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path class="ad-logo-letters" d="M790.2,901.5L770.4,847c-55.7,66.3-139.2,108.4-232.5,108.4c-167.7,0-303.7-135.9-303.7-303.6c0-167.7,135.9-303.7,303.7-303.7c131.9,0,244.1,84.1,286,201.6l128,351.7H790.2z M537.8,803.7c83.9,0,151.8-68,151.8-151.8c0-83.8-68-151.8-151.8-151.8C454,500,386,568,386,651.8C386,735.7,454,803.7,537.8,803.7z"/>
+      <path class="ad-logo-letters" d="M1231.2,275.6l-417.5,0.1L758,124.3l418.1-0.3L1231.2,275.6z M1558.2,547.1c-2.1-5.8-4.3-11.4-6.7-17l-149.5-405.8h-161.3l83.1,225.7c-16.8-2.9-34-4.4-51.6-4.4c-167.7,0-303.7,135.9-303.7,303.7c0,167.7,135.9,303.6,303.7,303.6c93.3,0,176.8-42.2,232.5-108.4l19.8,54.5l161.7,0L1558.2,547.1z M1120.3,649.2c0-83.8,68-151.8,151.8-151.8c83.9,0,151.8,68,151.8,151.8c0,83.9-68,151.8-151.8,151.8C1188.3,801,1120.3,733.1,1120.3,649.2z"/>
+      <ellipse transform="matrix(0.9736 -0.2284 0.2284 0.9736 -134.9149 140.0963)" fill="#E63312" cx="537.8" cy="652.9" rx="151.8" ry="151.8"/>
+      <path fill="#E63312" d="M1272.1,802.1c83.9,0,151.8-68,151.8-151.8c0-83.8-68-151.8-151.8-151.8c-83.8,0-151.8,68-151.8,151.8C1120.3,734.2,1188.3,802.1,1272.1,802.1z"/>
+    </svg><div><div class="logo-text">Recambios Ibiza</div><div class="logo-sub">Gestor de Referencias</div></div></div>
+  <nav role="tablist" id="tabs"></nav>
+  <div class="sidebar-footer"><p>Diseñado por <span>Yakoba Moreno</span></p><p>Desarrollado en <span>Claude Code</span></p><span class="app-version-badge" id="ver" title="Versión de la aplicación"></span></div>
+</aside>
+<div class="app-main">
+  <header class="app-header"><h2 id="screenTitle">Inicio</h2>
+    <div class="header-right"><div class="kpis" id="kpis"></div>
+      <button class="icon-btn" id="theme" type="button" title="Cambiar tema claro/oscuro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
+    </div></header>
+  <div id="view"><p class="note">Cargando…</p></div>
+  <p class="note" id="foot"></p>
+</div>
+</div>
+<aside class="detail" id="detail" hidden></aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm = s => String(s ?? "").toUpperCase().replace(/[\s ]+/g, "");
+const pretty = s => String(s).replace(/_/g, " ").toLowerCase();
+const badge = v => v ? `<span class="badge b-${esc(v).replace(/ /g,"_")}">${esc(pretty(v))}</span>` : "";
+// ---------- Versión pública (GitHub Pages): solo consulta, datos en data/*.json (tools/exportar_web.py) ----------
+const ESTATICO = !!window.ESTATICO, DATOS = {};
+const leerDatos = n => DATOS[n] ??= fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error("no disponible en la versión web"); return r.json(); });
+async function apiEstatica(u){
+  const x = new URL(u, "http://x"), que = x.pathname.replace("/api/", ""), m = (x.searchParams.get("m") || "").replace(/[^\p{L}\p{N}]+/gu, "_");
+  if (que === "pendientes") return [];
+  if (que === "copias") return {disponible: false};
+  if (que === "marca") return leerDatos("marca-" + m);
+  if (que === "ref") return (await leerDatos("ref-" + m))[norm(x.searchParams.get("r"))] || {ficha: null, vida: null, eventos: [], cruces: []};
+  return leerDatos(que);
+}
+const api = async (u, o) => { if (ESTATICO) return apiEstatica(u); const r = await fetch(u, o); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j; };
+const PAGE = 120;
+const ORDEN = ["Repsol","Castrol","AD Parts","AD Standard","Eni Live","Racing Oil","Shell"];
+let RES, TABS = [], CACHE = {}, CRUCES = null;
+const st = {tab: "", q: "", estado: "", hist: "", n: PAGE, gama: "", cm: "", sev: "", tipo: ""};
+const slug = s => s.replace(/ /g, "-");
+const opts = (list, sel, all) => `<option value="">${all}</option>` + list.map(v => `<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(pretty(v))}</option>`).join("");
+const match = (q, ...f) => !q || f.some(x => norm(x).includes(norm(q)));
+const bar = (extra, n, total) => `<div class="bar"><input type="search" id="q" placeholder="Buscar referencia o descripción…" value="${esc(st.q)}" aria-label="Buscar">${extra}<span class="count">${n.toLocaleString("es-ES")} de ${total.toLocaleString("es-ES")}</span></div>`;
+
+const NAVI = {Inicio:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  Cruces:'<path d="M7 3L3 7l4 4"/><path d="M3 7h11"/><path d="M17 21l4-4-4-4"/><path d="M21 17H10"/>', Incidencias:'<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  Skrit:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>', Maestros:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+  Tarifas:'<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/>'};
+const NAVI_MARCA = '<path d="M12 3C12 3 5 11 5 15a7 7 0 0 0 14 0c0-4-7-12-7-12z"/>';
+const navIcon = t => `<span class="nav-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NAVI[t] || NAVI_MARCA}</svg></span>`;
+
+async function init(){
+  RES = await api("/api/resumen");
+  try { const v = await api("/api/version"); $("#ver").textContent = "v" + v.version; } catch (e) {}
+  const ms = RES.marcas.sort((a,b) => ORDEN.indexOf(a.marca) - ORDEN.indexOf(b.marca));
+  TABS = ["Inicio", ...ms.map(m => m.marca), "Cruces", "Incidencias", ...(ESTATICO ? [] : ["Skrit", "Maestros", "Tarifas"])];
+  const tot = ms.reduce((a,m) => a + m.n, 0), hist = ms.reduce((a,m) => a + m.con_hist, 0);
+  $("#kpis").innerHTML = kpiGrupos([["Catálogo", [[tot,"referencias"],[ms.length,"marcas"]]], ["Datos", [[hist,"con historial"],[RES.grupos,"grupos de cruce"]]]]);
+  $("#tabs").innerHTML = TABS.map(t => { const m = ms.find(x => x.marca === t); return `<button role="tab" data-t="${esc(t)}">${navIcon(t)}${esc(t)}${m ? `<span class="tab-n">${m.n}</span>` : ""}</button>`; }).join("");
+  $("#foot").innerHTML = `Base de datos local importada el ${esc(RES.importado)}. Sin precios. El historial recoge las tarifas cargadas (ver pestaña Tarifas); "no aparece" en una tarifa no significa baja.`;
+  if (ESTATICO) $("#foot").innerHTML = `Versión de consulta, datos del ${esc(RES.importado)}. El historial recoge las tarifas cargadas; "no aparece" en una tarifa no significa baja.`;
+  let h = ""; try { h = decodeURIComponent(location.hash.slice(1)).replace(/-/g, " "); } catch (e) {}
+  st.tab = TABS.includes(h) ? h : TABS[0];
+  $("#theme").onclick = () => { const r = document.documentElement, dark = (matchMedia("(prefers-color-scheme: dark)").matches && r.dataset.theme !== "light") || r.dataset.theme === "dark"; r.dataset.theme = dark ? "light" : "dark"; };
+  render();
+}
+
+async function render(keep){
+  LOADER = null;
+  $("#screenTitle").textContent = st.tab;
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === st.tab));
+  const el = document.activeElement, had = keep && el && el.id === "q", pos = had ? el.selectionStart : 0;
+  try {
+    if (st.tab === "Inicio") await vInicio();
+    else if (st.tab === "Incidencias") await vIncidencias();
+    else if (st.tab === "Skrit") await vSkrit();
+    else if (st.tab === "Maestros") await vMaestros();
+    else if (st.tab === "Cruces") { CRUCES ??= await api("/api/cruces"); $("#view").innerHTML = crucesBarra() + vCross(); ligarCruces(); }
+    else if (st.tab === "Tarifas") { await vTarifas(); }
+    else { CACHE[st.tab] ??= await api("/api/marca?m=" + encodeURIComponent(st.tab)); $("#view").innerHTML = vMarca(st.tab); }
+  } catch (e) { $("#view").innerHTML = `<p class="note">No se pudo cargar: ${esc(e.message)}</p>`; }
+  bind();
+  armarScroll();
+  if (had){ const q = $("#q"); if (q){ q.focus(); q.setSelectionRange(pos, pos); } }
+}
+
+function ultimo(r){
+  if (!r[6]) return `<span class="hist">sin eventos</span>`;
+  const [f, t] = String(r[7] || "|").split("|");
+  return `<span class="hist"><b>${esc(f || "s/f")}</b> ${esc(t)}${r[6] > 1 ? ` · ${r[6]} eventos` : ""}</span>`;
+}
+// Cadenas de versiones: cada fila es una referencia ACTUAL (sin sucesora); a su izquierda van sus antecesoras,
+// una columna por referencia, las más antiguas a la izquierda y las más nuevas pegadas a la actual.
+const CADENA = {};
+function cadenas(m){
+  if (CADENA[m]) return CADENA[m];
+  const rows = CACHE[m], por = new Map(rows.map(r => [norm(r[0]), r]));
+  const pred = new Map();
+  rows.forEach(r => { const s = norm(r[4]); if (s && s !== norm(r[0]) && por.has(s)) { if (!pred.has(s)) pred.set(s, []); pred.get(s).push(r); } });
+  const terminales = rows.filter(r => { const s = norm(r[4]); return !s || s === norm(r[0]) || !por.has(s); });
+  const filas = terminales.map(t => {
+    const niveles = [], vistos = new Set([norm(t[0])]);
+    let actual = [t];
+    while (niveles.length < 8) {
+      const prev = [];
+      actual.forEach(x => (pred.get(norm(x[0])) || []).forEach(p => { const k = norm(p[0]); if (!vistos.has(k)) { vistos.add(k); prev.push(p); } }));
+      if (!prev.length) break;
+      niveles.push(prev); actual = prev;
+    }
+    // lista plana de antecesoras: generaciones más lejanas primero; dentro de cada una, la que apareció antes en tarifa primero
+    const ant = niveles.slice().reverse().flatMap(nv => nv.slice().sort((a, b) => String(a[8] || "9999").localeCompare(String(b[8] || "9999")) || String(a[0]).localeCompare(String(b[0]))));
+    const motivos = new Set(ant.map(a => a[11]).filter(Boolean));
+    return {t, niveles, ant, motivos, busca: [t[0], t[1], ...ant.map(p => p[0])].join(" ")};
+  });
+  return CADENA[m] = filas;
+}
+function celdaRefs(m, lista){
+  return lista.map(p => `<button class="link mono refv" type="button" data-m="${esc(m)}" data-r="${esc(p[0])}" title="${esc(p[1])}">${esc(p[0])}</button>`).join("");
+}
+function etiquetaCambio(c){
+  if (c.motivos.has("REBRANDING")) return `<span class="badge b-REBRANDING">rebranding</span>`;
+  if (c.motivos.has("SUSTITUCION")) return `<span class="badge b-SUSTITUCION">sustitución</span>`;
+  return "";
+}
+// fila: [ref, descripcion, litros, estado, sucesora, turf, n_eventos, ultimo, primera, ultima, presencia, motivo]
+function pasaEstado(c){
+  const e = st.estado; if (!e) return true;
+  if (e === "@rebranding") return c.motivos.has("REBRANDING");
+  if (e === "@sustitucion") return c.motivos.has("SUSTITUCION");
+  return c.t[3] === e || c.ant.some(a => a[3] === e);        // el estado actual o por el que pasó una antecesora
+}
+// Estado en Turfview (solo Castrol): excluida si está en Referencias_excluidas; activa si está activa en tarifa y no excluida; sin dato en el resto
+function celdaTurfview(r){
+  if (r[5]) return `<span class="badge b-FUERA_TARIFA">excluida</span>`;
+  if (r[3] === "ACTIVA") return `<span class="badge b-ACTIVA">activa</span>`;
+  return `<span class="hist" title="Sin dato: el sistema no sabe si Turfview la tiene">—</span>`;
+}
+function vMarca(m){
+  const all = cadenas(m);
+  const rows = all.filter(c => pasaEstado(c) && (!st.hist || (st.hist === "con" ? c.t[6] : !c.t[6])) && match(st.q, c.busca));
+  const K = Math.min(10, Math.max(0, ...rows.map(c => c.ant.length)));
+  const estados = [...new Set(all.flatMap(c => [c.t[3], ...c.ant.map(a => a[3])]))].sort();
+  const optEstado = `<option value="">Todos los estados</option><option value="@rebranding" ${st.estado === "@rebranding" ? "selected" : ""}>Rebranding (cambio de gama)</option><option value="@sustitucion" ${st.estado === "@sustitucion" ? "selected" : ""}>Sustitución normal</option>` + estados.map(v => `<option value="${esc(v)}" ${v === st.estado ? "selected" : ""}>${esc(pretty(v))}</option>`).join("");
+  const sel = `<select id="estado" aria-label="Estado">${optEstado}</select><select id="hist" aria-label="Historial"><option value="">Con o sin historial</option><option value="con" ${st.hist==="con"?"selected":""}>Solo con historial</option><option value="sin" ${st.hist==="sin"?"selected":""}>Sin historial</option></select>`;
+  const cabAnt = Array.from({length: K}, (_, i) => K === 1 ? "Referencia anterior" : i === 0 ? "Más antigua" : "Anterior");
+  const cab = cabAnt.map(c => `<th>${c}</th>`).join("") + `<th>Referencia actual</th><th>Descripción</th><th class="num">Litros</th><th>Cambio</th><th>Estado</th>${m === "Castrol" ? "<th>Turfview</th>" : ""}<th>Primera tarifa</th><th>Última tarifa</th><th class="num">En tarifas</th><th>Último evento</th>`;
+  const fila = c => { const r = c.t, n = c.ant.length;
+    const ant = Array.from({length: K}, (_, i) => { const j = i - (K - n);               // alineadas a la derecha: la más moderna pegada a la actual
+      return `<td>${j >= 0 && j < n ? celdaRefs(m, [c.ant[j]]) : ""}</td>`; }).join("");
+    return `<tr class="row" tabindex="0" data-m="${esc(m)}" data-r="${esc(r[0])}">${ant}<td>${celdaRefs(m, [r])}</td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td>${etiquetaCambio(c)}</td><td>${badge(r[3])}</td>${m === "Castrol" ? `<td>${celdaTurfview(r)}</td>` : ""}<td class="mono hist">${esc(r[8] || "")}</td><td class="mono hist">${esc(r[9] || "")}</td><td class="num hist">${esc(r[10] || "")}</td><td>${ultimo(r)}</td></tr>`; };
+  return bar(sel, rows.length, all.length) + listaHtml(rows, cab, fila);
+}
+
+function vCross(){
+  const gamas = [...new Set(CRUCES.map(x => x.gama))].sort();
+  const marcas = RES.marcas.map(m => m.marca).sort((a,b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
+  const rows = CRUCES.filter(x => (!st.gama || x.gama === st.gama) && (!st.cm || x.items.some(i => i[0] === st.cm && i[2] === "REF" && i[1])) && match(st.q, x.visco, x.acea, x.familia, ...x.items.map(i => i[1])));
+  const show = rows;
+  const sel = `<select id="gama" aria-label="Gama"><option value="">Todas las gamas</option>${gamas.map(g => `<option ${g===st.gama?"selected":""}>${esc(g)}</option>`).join("")}</select><select id="cm" aria-label="Marca con referencia"><option value="">Cualquier marca</option>${marcas.map(g => `<option ${g===st.cm?"selected":""}>${esc(g)}</option>`).join("")}</select>`;
+  return bar(sel, rows.length, CRUCES.length) + show.map(x => `<section class="grp"><header><b>${esc(x.gama)} ${esc(x.visco)}</b><span>${esc(x.acea)}${x.familia ? " · familia " + esc(x.familia) : ""}${x.litros ? " · " + esc(x.litros) + " L" : ""}</span><span class="mono">${esc(x.id)}</span></header><div class="cells">` +
+    x.items.map(m => m[2] === "REF" && m[1] ? `<div class="cell"><small>${esc(m[0])}</small><button class="link mono" style="border:0;padding:0;width:auto" data-m="${esc(m[0])}" data-r="${esc(m[1])}">${esc(m[1])}</button></div>` : `<div class="cell vac"><small>${esc(m[0])}</small><span class="mono">${esc(String(m[2]).toLowerCase())}</span></div>`).join("") + `</div></section>`).join("") +
+    (rows.length > show.length ? `<div class="more">Mostrando ${show.length} de ${rows.length} grupos. Filtra por gama o marca para acotar.</div>` : "");
+}
+
+// ---------- utilidades de tabla ----------
+const fmt = v => v === null || v === undefined ? "" : typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString("es-ES") : String(v)) : v;
+function tabla(cab, filas, lim = 300, claseMono = 0){
+  const l = filas.slice(0, lim);
+  return `<div class="tbl"><table><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${l.map(f => `<tr>${f.map((c, i) => `<td class="${i === claseMono ? "mono" : ""}">${esc(fmt(c))}</td>`).join("")}</tr>`).join("")}</tbody></table>${filas.length > l.length ? `<div class="more">Mostrando ${l.length} de ${filas.length}. Descarga el Excel para verlas todas.</div>` : ""}</div>`;
+}
+const kpis = pares => `<div class="kpis" style="margin:10px 0">${pares.filter(p => p[0] !== 0 && p[0] !== false && p[0] !== undefined).map(([n, t]) => `<span class="kpi"><b>${typeof n === "number" ? n.toLocaleString("es-ES") : esc(n)}</b>${esc(t)}</span>`).join("")}</div>`;
+const kpiGrupos = grupos => grupos.map(([t, pares]) => `<div class="kgrupo"><i>${esc(t)}</i>${pares.filter(p => p[0] !== undefined).map(([n, x]) => `<span class="kpi"><b>${typeof n === "number" ? n.toLocaleString("es-ES") : esc(n)}</b>${esc(x)}</span>`).join("")}</div>`).join("");
+function categoriasHtml(cats){
+  return cats.map(c => `<details class="cat"><summary><b>${esc(c.titulo)}</b> <span class="tab-n">${c.filas.length}</span></summary><p class="note">${esc(c.nota)}</p>${tabla(c.cabecera, c.filas)}</details>`).join("");
+}
+const subirArchivo = async (url, f, cabeceras = {}) => api(url, {method: "POST", headers: {"X-Filename": encodeURIComponent(f.name), ...cabeceras}, body: f});
+function dropzone(id, titulo, ayuda){
+  return `<div class="drop" id="${id}" tabindex="0"><b>${titulo}</b><span>${ayuda}</span><input type="file" id="${id}-file" accept=".xlsx,.xlsm,.xls,.csv" hidden><button class="btn" id="${id}-pick" type="button">o elegir archivo</button></div>`;
+}
+function ligarDrop(id, alSubir){
+  const drop = $("#" + id), file = $("#" + id + "-file");
+  $("#" + id + "-pick").onclick = () => file.click();
+  file.onchange = () => file.files.length && alSubir(file.files[0]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("on"); }; drop.ondragleave = () => drop.classList.remove("on");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("on"); if (e.dataTransfer.files.length) alSubir(e.dataTransfer.files[0]); };
+}
+
+// ---------- INICIO ----------
+async function vInicio(){
+  const [ini, pend, cop] = await Promise.all([api("/api/inicio"), api("/api/pendientes"), api("/api/copias").catch(() => ({disponible: false}))]);
+  const inc = ini.incidencias, im = ini.incidencias_marca || {};
+  // Etiquetas pulsables: cada una lleva a su lista
+  const kp = (n, t, ir, cls = "") => `<button type="button" class="kpi kpi-btn ${cls}" data-go="${ir}"><b>${typeof n === "number" ? n.toLocaleString("es-ES") : esc(n)}</b>${esc(t)}</button>`;
+  const copTxt = cop.disponible ? kp(`${cop.iguales}/${cop.total}`, "copias al día", "copias", cop.distintas + cop.faltan ? "kpi-warn" : "kpi-ok") : "";
+  let h = `<div class="kgrupos" style="margin:10px 0">`
+    + `<div class="kgrupo"><i>Catálogo</i>${kp(ini.marcas.reduce((a, m) => a + m.total, 0), "referencias", ESTATICO ? "Cruces" : "Maestros")}</div>`
+    + `<div class="kgrupo"><i>Incidencias</i>${kp(inc.ALTA || 0, "altas", "inc:ALTA", "kpi-bad")}${kp(inc.MEDIA || 0, "medias", "inc:MEDIA", "kpi-warn")}</div>`
+    + (ESTATICO ? "" : `<div class="kgrupo"><i>Pendiente</i>${kp(pend.length, "preguntas para ti", "preguntas")}</div>`)
+    + (copTxt ? `<div class="kgrupo"><i>Otras apps</i>${copTxt}</div>` : "") + `</div>`;
+  // Panel: estado del catálogo, incidencias por marca y antigüedad de la última tarifa
+  const COL = {ACTIVA: "ok", SUSTITUIDA: "info", TEMPORAL: "warn", PENDIENTE: "warn", DESCATALOGADA: "bad", FUERA_TARIFA: "bad", RETIRADA_TARIFA: "off"};
+  const seg = (n, tot, c, t) => n ? `<span class="seg s-${c}" style="flex:${n}" title="${esc(t)}: ${n.toLocaleString("es-ES")} (${Math.round(100 * n / tot)}%)"></span>` : "";
+  const hoy = Date.now(), dias = f => f ? Math.floor((hoy - new Date(f).getTime()) / 864e5) : null;
+  const maxInc = Math.max(1, ...ini.marcas.map(m => Object.values(im[m.marca] || {}).reduce((a, b) => a + b, 0)));
+  const filasPanel = ini.marcas.map(m => {
+    const e = m.estados, tot = m.total || 1, d = dias(m.ultima && m.ultima.fecha), ii = im[m.marca] || {};
+    const barra = Object.entries(e).sort((a, b) => b[1] - a[1]).map(([k, n]) => seg(n, tot, COL[k] || "off", pretty(k))).join("");
+    const ib = ["ALTA", "MEDIA", "BAJA"].map(s => ii[s] ? `<span class="seg s-${s === "ALTA" ? "bad" : s === "MEDIA" ? "warn" : "off"}" style="flex:${ii[s]}" title="${s}: ${ii[s]}"></span>` : "").join("");
+    const nInc = Object.values(ii).reduce((a, b) => a + b, 0);
+    const tar = m.ultima ? `<span class="${d > 60 ? "viejo" : ""}">${esc(m.ultima.fecha)}</span> <small class="hist">hace ${d} días</small>` : `<small class="hist">sin tarifa cargada</small>`;
+    return `<tr data-ir="${esc(m.marca)}" tabindex="0" class="row"><td><b>${esc(m.marca)}</b></td><td class="barcol"><div class="hbar" style="width:100%">${barra}</div></td><td class="num">${m.total.toLocaleString("es-ES")}</td><td class="barcol"><div class="hbar" style="width:${Math.max(6, Math.round(100 * nInc / maxInc))}%">${ib}</div></td><td class="num">${nInc}</td><td>${tar}</td></tr>`;
+  }).join("");
+  const leyenda = [["ok", "activa"], ["info", "sustituida"], ["warn", "temporal / pendiente"], ["bad", "descatalogada / fuera de tarifa"], ["off", "retirada de tarifa"]].map(([c, t]) => `<span class="ley"><i class="seg s-${c}"></i>${t}</span>`).join("");
+  h += `<h3 class="sub">Panel por marca</h3><div class="tbl"><table class="panel"><thead><tr><th>Marca</th><th>Estado de las referencias</th><th class="num">Refs.</th><th>Incidencias</th><th class="num">Nº</th><th>Última tarifa</th></tr></thead><tbody>${filasPanel}</tbody></table></div><div class="leyenda">${leyenda}<span class="ley"><i class="seg s-bad"></i>incidencia alta</span><span class="ley"><i class="seg s-warn"></i>media</span><span class="ley"><i class="seg s-off"></i>baja</span></div>`;
+  if (cop.disponible) {
+    const malas = cop.detalle.filter(x => x.estado !== "IGUAL");
+    const porApp = {};
+    cop.detalle.forEach(x => { const a = porApp[x.app] ??= {ok: 0, mal: 0}; x.estado === "IGUAL" ? a.ok++ : a.mal++; });
+    h += `<h3 class="sub" id="copias">Copias en otras apps</h3><div class="chips" style="margin-bottom:8px">${Object.entries(porApp).map(([a, v]) => `<span class="badge ${v.mal ? "b-MEDIA" : "b-ACTIVA"}">${esc(a)}: ${v.ok}/${v.ok + v.mal} al día</span>`).join(" ")}</div>`
+      + (malas.length ? tabla(["Archivo", "App", "Estado"], malas.map(x => [x.activo, x.app, x.estado === "DISTINTA" ? "Distinta del maestro" : "No encontrada"]), 20, -1) : `<p class="note" style="margin:0">Las ${cop.total} copias registradas en el Gestor Global son idénticas a los archivos de aquí. No incluye la base de datos del Optimizador (Neon) ni la wiki del Buscador.</p>`);
+  }
+  h += `<h3 class="sub">Estado por marca</h3><div class="cards">` + ini.marcas.map(m => {
+    const u = m.ultima, est = Object.entries(m.estados).sort((a, b) => b[1] - a[1]);
+    return `<section class="grp card" data-ir="${esc(m.marca)}" tabindex="0"><header><b>${esc(m.marca)}</b><span>${m.total.toLocaleString("es-ES")} referencias</span></header>
+      <div class="chips">${est.map(([e, n]) => `<span>${badge(e)} <small class="hist">${n}</small></span>`).join("")}</div>
+      <p class="note" style="margin:8px 0 0">${u ? `Última tarifa cargada <b>${esc(u.fecha)}</b>${u.exactitud !== "DIA" ? " (aprox.)" : ""}: ${u.refs} referencias, ${u.altas} altas, ${u.no_aparecen} no aparecen. ${m.fotos} tarifas en el histórico.` : "Sin histórico de tarifas cargado."}</p></section>`;
+  }).join("") + `</div>`;
+  if (!ESTATICO) h += `<h3 class="sub" id="preguntas">Preguntas para ti (${pend.length})</h3><p class="note" style="margin:0 0 8px">Dudas abiertas que me ayudarían a seguir. Están en docs/PREGUNTAS_ABIERTAS.md; cuando me contestes, las marco como resueltas.</p>` + (pend.length ? `<div class="tbl"><table><tbody>${pend.slice(0, 10).map(p => `<tr><td style="width:90px">${badge(p.estado === "PARCIAL" ? "PENDIENTE" : "ABIERTA")}</td><td><b>${esc(p.titulo)}</b><br><small class="hist">${esc(p.texto.slice(0, 220))}${p.texto.length > 220 ? "…" : ""}</small></td></tr>`).join("")}</tbody></table>${pend.length > 10 ? `<div class="more">Hay ${pend.length - 10} más en docs/PREGUNTAS_ABIERTAS.md</div>` : ""}</div>` : `<p class="note">Nada pendiente.</p>`);
+  if (!ESTATICO) h += `<h3 class="sub">Últimas importaciones</h3>` + (ini.importaciones.length ? tabla(["Fecha", "Archivo", "Marca", "Estado"], ini.importaciones.map(i => [i.fecha, i.archivo, i.marca_detectada || "", i.estado]), 10, -1) : `<p class="note">Todavía no has importado nada desde la app.</p>`);
+  $("#view").innerHTML = h;
+  document.querySelectorAll("[data-ir]").forEach(c => { c.onclick = () => irA(c.dataset.ir); c.onkeydown = e => { if (e.key === "Enter") irA(c.dataset.ir); }; });
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+    const g = b.dataset.go;
+    if (g.startsWith("inc:")) { st.cm = ""; st.tipo = ""; st.sev = g.slice(4); irA("Incidencias"); }
+    else if (g === "copias" || g === "preguntas") { const el = document.getElementById(g); el && el.scrollIntoView({behavior: "smooth", block: "start"}); }
+    else irA(g);
+  });
+}
+function irA(tab){ st.tab = tab; st.q = ""; st.estado = ""; st.hist = ""; st.n = PAGE; $("#detail").hidden = true; try { location.hash = slug(tab); } catch (e) {} render(); }
+
+// ---------- INCIDENCIAS ----------
+// ---------- Lista con scroll continuo (sin botón "Ver más") ----------
+// La pantalla no se desplaza: cabecera, pestañas y filtros quedan fijos y solo se mueve la lista (#view).
+let LOADER = null, OBS = null;
+const LOTE = 250;
+function listaHtml(filas, cabeceras, htmlFila, extraClase = ""){
+  const primeras = filas.slice(0, LOTE);
+  LOADER = {filas, fila: htmlFila, mostrado: primeras.length};
+  return `<div class="tbl lista ${extraClase}"><table><thead><tr>${cabeceras}</tr></thead><tbody id="cuerpo-lista">${primeras.map(htmlFila).join("")}</tbody></table>${filas.length > primeras.length ? `<div id="fin" class="more">Cargando más…</div>` : ""}</div>`;
+}
+function siguienteLote(){
+  const L = LOADER; if (!L) return;
+  const cuerpo = $("#cuerpo-lista"); if (!cuerpo) return;
+  if (L.mostrado >= L.filas.length) { const f = $("#fin"); if (f) f.remove(); return; }
+  const trozo = L.filas.slice(L.mostrado, L.mostrado + LOTE);
+  L.mostrado += trozo.length;
+  const antes = cuerpo.children.length;
+  cuerpo.insertAdjacentHTML("beforeend", trozo.map(L.fila).join(""));
+  ligarRefs(cuerpo, antes);
+  if (L.mostrado >= L.filas.length) { const f = $("#fin"); if (f) f.remove(); }
+}
+function armarScroll(){
+  if (OBS) { OBS.disconnect(); OBS = null; }
+  const barra = document.querySelector("#view .bar");
+  document.documentElement.style.setProperty("--barh", (barra ? barra.offsetHeight : 0) + "px");
+  const fin = $("#fin"); if (!fin || !LOADER) return;
+  OBS = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) siguienteLote(); }, {root: $("#view"), rootMargin: "800px"});
+  OBS.observe(fin);
+}
+
+// ---------- INCIDENCIAS ----------
+let INC = null;
+async function vIncidencias(){
+  INC ??= await api("/api/incidencias");
+  const rows = INC.filter(i => (!st.sev || i.severidad === st.sev) && (!st.tipo || i.tipo === st.tipo) && (!st.cm || i.marca === st.cm) && match(st.q, i.referencia, i.detalle, i.tipo));
+  const tipos = [...new Set(INC.map(i => i.tipo))].sort(), ms = [...new Set(INC.map(i => i.marca).filter(Boolean))].sort();
+  const sel = `<select id="sev" aria-label="Severidad">${opts(["ALTA", "MEDIA", "BAJA"], st.sev, "Todas las severidades")}</select><select id="tipo" aria-label="Tipo">${opts(tipos, st.tipo, "Todos los tipos")}</select><select id="cm" aria-label="Marca">${opts(ms, st.cm, "Todas las marcas")}</select>`;
+  const fila = i => `<tr class="${i.marca && i.referencia ? "row" : ""}" ${i.marca && i.referencia ? `tabindex="0" data-m="${esc(i.marca)}" data-r="${esc(i.referencia)}"` : ""}><td>${badge(i.severidad)}</td><td class="mono">${esc(i.tipo)}</td><td>${esc(i.marca)}</td><td class="mono">${esc(i.referencia)}</td><td>${esc(i.detalle)}<br><small class="hist">${esc(i.accion)}</small></td></tr>`;
+  $("#view").innerHTML = bar(sel, rows.length, INC.length) + listaHtml(rows, "<th>Sev.</th><th>Tipo</th><th>Marca</th><th>Referencia</th><th>Detalle</th>", fila);
+}
+
+// ---------- SKRIT ----------
+function skritHtml(d){
+  let h = `<div class="grp"><header><b>${esc(d.archivo)}</b><span>hoja ${esc(d.hoja)}</span></header><p class="note">Columnas detectadas: ${esc((d.campos_detectados || []).join(", "))}.${(d.columnas_ignoradas_por_precio || []).length ? ` Ignoradas por ser de precio: ${esc(d.columnas_ignoradas_por_precio.join(", "))}.` : ""}${d.sin_marca ? ` ${d.sin_marca} filas sin marca reconocida (no se han cruzado).` : ""}${Object.keys(d.marcas_sin_datos || {}).length ? ` Marcas que Skrit tiene y el sistema aún no (no se cruzan): ${Object.entries(d.marcas_sin_datos).map(([m, n]) => m + " (" + n + ")").join(", ")}.` : ""}</p></div>`;
+  for (const inf of d.informes) {
+    const r = inf.resumen;
+    h += `<h3 class="sub">${esc(inf.marca)}</h3>` + kpis([[r.en_skrit, "en Skrit"], [r.ok, "coinciden"], [r.obsoletas, "obsoletas"], [r.turfview, "impacto Turfview"], [r.desconocidas, "desconocidas"], [r.faltan, "faltan en Skrit"], [r.obsoletas_con_stock, "obsoletas con stock"], [r.litros, "litros distintos"]]);
+    if (r.descripciones_estilo_distinto) h += `<p class="note">${r.descripciones_estilo_distinto} descripciones están redactadas de otra forma en Skrit; no se listan una a una.</p>`;
+    h += categoriasHtml(inf.categorias);
+  }
+  return h;
+}
+async function verSkrit(id){
+  const imp = await api("/api/importacion?id=" + id);
+  $("#res").innerHTML = skritHtml({archivo: imp.archivo, ...imp.detalle}) + `<p><a class="btn" href="/api/informe_xlsx?id=${id}" download>Descargar informe en Excel</a></p>`;
+  $("#res").scrollIntoView({behavior: "smooth", block: "start"});
+}
+// ---------- Archivos de Skrit que ya están en la carpeta del proyecto ----------
+async function cargarCarpetaSkrit(){
+  const cont = $("#sk-carpeta"); if (!cont) return;
+  let d; try { d = await api("/api/skrit_carpeta"); } catch (e) { cont.innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+  const marcas = RES.marcas.map(m => m.marca).sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
+  cont.innerHTML = `<p class="note">Carpeta: <span class="mono">${esc(d.carpeta)}</span>. Deja ahí los listados (una subcarpeta por fecha, por ejemplo <span class="mono">2026-11-18</span>) y aparecen aquí para cruzarlos con un clic.</p>` +
+    (d.archivos.length ? `<div class="tbl"><table><thead><tr><th>Archivo</th><th>Carpeta</th><th class="num">KB</th><th>Marca</th><th>Estado</th><th></th></tr></thead><tbody>${d.archivos.map((a, k) => `<tr><td>${esc(a.archivo)}</td><td class="mono">${esc(a.carpeta)}</td><td class="num">${a.kb}</td><td><select data-k="${k}" aria-label="Marca de ${esc(a.archivo)}"><option value="">${a.marca ? esc(a.marca) + " (por el nombre)" : "La detecto yo"}</option>${marcas.map(m => `<option ${m === a.marca ? "" : ""}>${esc(m)}</option>`).join("")}</select></td><td>${a.hecho ? `<span class="badge b-ACTIVA">ya cruzado</span>` : `<span class="badge b-MEDIA">pendiente</span>`}</td><td><button class="btn" data-cruzar="${k}" type="button">${a.hecho ? "Volver a cruzar" : "Cruzar"}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="note">Todavía no hay archivos en la carpeta.</p>`);
+  cont.querySelectorAll("[data-cruzar]").forEach(b => b.onclick = async () => {
+    const a = d.archivos[b.dataset.cruzar], m = cont.querySelector(`select[data-k="${b.dataset.cruzar}"]`).value;
+    $("#res").innerHTML = `<p class="note">Cruzando ${esc(a.archivo)}…</p>`;
+    try { const r = await api(`/api/skrit_cruzar?f=${encodeURIComponent(a.rel)}&m=${encodeURIComponent(m)}`, {method: "POST"}); await verSkrit(r.id); cargarCarpetaSkrit(); }
+    catch (e) { $("#res").innerHTML = `<p class="note">${esc(e.message)}</p>`; } });
+}
+
+async function vSkrit(){
+  const marcas = RES.marcas.map(m => m.marca).sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
+  $("#view").innerHTML = `<p class="note" style="margin-top:14px">Sube el listado que exportes de Skrit (Excel o CSV, sin precios). Se guarda en <span class="mono">Skrit/&lt;fecha&gt;/</span> (fuera de git), se detectan las columnas y se cruza con el sistema: obsoletas, desconocidas, faltas, stock e impacto en Turfview.</p>
+    <div class="bar"><label for="sk-marca" class="hist">Marca del listado:</label><select id="sk-marca"><option value="">La detecto yo (columna Marca o nombre del archivo)</option>${marcas.map(m => `<option>${esc(m)}</option>`).join("")}</select></div>
+    <h3 class="sub">Archivos en la carpeta Skrit</h3><div id="sk-carpeta"></div><h3 class="sub">O arrastra un archivo</h3>${dropzone("sk-drop", "Arrastra aquí un listado de Skrit", "Mejor uno por marca, con el nombre de la marca en el archivo (Castrol.xlsx). Columnas útiles: referencia, descripción, litros, estado, stock.")}<div id="res"></div><h3 class="sub">Listados anteriores</h3><div id="sk-lista"></div>`;
+  const lista = async () => { const imp = (await api("/api/importaciones")).filter(i => i.tipo === "skrit");
+    $("#sk-lista").innerHTML = imp.length ? tabla(["Fecha", "Archivo", "Marca", ""], imp.map(i => [i.fecha, i.archivo, i.marca_detectada, ""]).map((f, k) => f), 20, -1) : `<p class="note">Todavía no hay listados de Skrit.</p>`;
+    document.querySelectorAll("#sk-lista tbody tr").forEach((tr, k) => { tr.classList.add("row"); tr.onclick = () => verSkrit(imp[k].id); }); };
+  await lista();
+  cargarCarpetaSkrit();
+  ligarDrop("sk-drop", async f => { $("#res").innerHTML = `<p class="note">Subiendo y cruzando ${esc(f.name)}…</p>`;
+    try { const m = $("#sk-marca").value; const r = await subirArchivo("/api/skrit", f, m ? {"X-Marca": encodeURIComponent(m)} : {}); await verSkrit(r.id); lista(); }
+    catch (e) { $("#res").innerHTML = `<p class="note">${esc(e.message)}</p>`; } });
+}
+
+// ---------- MAESTROS (exportar a Excel) ----------
+// ---------- Cambios hechos a mano en los Excel -> BD ----------
+async function cargarSinc(){
+  const cont = $("#sinc"); if (!cont) return;
+  let rs; try { rs = await api("/api/sincronizar"); } catch (e) { cont.innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+  const pend = rs.filter(r => r.hay_cambios).length;
+  cont.innerHTML = `<p class="note">Si corriges algo a mano en un maestro (o en una lista validada), aquí lo ves y lo llevas a la base de datos. Manda lo que diga el Excel en descripción y litros. No se borra nada.</p>` +
+    tabla(["Marca", "Excel leído", "Referencias nuevas", "Descripciones distintas", "Litros distintos", "Lista validada ≠ maestro", ""],
+      rs.map(r => r.error ? [r.marca, r.error, "", "", "", "", ""] : [r.marca, r.archivo, r.nuevas, r.desc, r.litros, (r.validada_nuevas + r.validada_desc + r.validada_litros) || "", ""]), 20, -1) + `<div id="sinc-res"></div>`;
+  [...cont.querySelectorAll("tbody tr")].forEach((tr, k) => { const r = rs[k]; if (r.error) return; tr.classList.add("row"); tr.onclick = () => verSinc(r.marca);
+    tr.lastElementChild.innerHTML = r.hay_cambios ? `<span class="badge b-MEDIA">hay cambios</span>` : `<span class="badge b-ACTIVA">al día</span>`; });
+  if (!pend) $("#sinc-res").innerHTML = `<p class="note">La base de datos ya refleja los Excel. Pulsa una marca para ver también las diferencias entre su lista validada y su maestro.</p>`;
+}
+async function verSinc(marca){
+  const d = await api("/api/sincronizar?m=" + encodeURIComponent(marca)), r = d.resumen, x = d.detalle;
+  let h = `<div class="grp"><header><b>${esc(marca)}</b><span>${esc(r.archivo)}</span></header>${kpis([[r.filas_excel, "filas en el Excel"], [r.nuevas, "nuevas"], [r.desc, "descripciones distintas"], [r.litros, "litros distintos"], [r.solo_bd, "en la BD y no en el Excel"]])}`;
+  h += r.hay_cambios ? `<div id="sy-zona"><button class="btn" id="sy" type="button">Llevar a la base de datos…</button> <span class="hist">Solo cambia la base de datos; el Excel no se toca.</span></div>` : `<p class="note">La base de datos ya coincide con este Excel.</p>`;
+  h += `<div id="sy-res"></div></div>`;
+  if (x.nuevas.length) h += `<details class="cat" open><summary><b>Referencias nuevas en el Excel</b> <span class="tab-n">${x.nuevas.length}</span></summary><p class="note">Se añaden a la base de datos como «sin verificar» hasta que una tarifa las confirme.</p>${tabla(["Referencia", "Descripción", "Litros"], x.nuevas.map(a => [a.ref, a.desc, a.litros]))}</details>`;
+  if (x.litros.length) h += `<details class="cat" open><summary><b>Litros distintos</b> <span class="tab-n">${x.litros.length}</span></summary>${tabla(["Referencia", "Base de datos", "Excel", "Descripción"], x.litros.map(a => [a.ref, a.bd, a.excel, a.desc]))}</details>`;
+  if (x.desc.length) h += `<details class="cat" open><summary><b>Descripciones distintas</b> <span class="tab-n">${x.desc.length}</span></summary>${tabla(["Referencia", "Base de datos", "Excel"], x.desc.map(a => [a.ref, a.bd, a.excel]))}</details>`;
+  const i = x.info;
+  if (i.nuevas.length || i.desc.length || i.litros.length) {
+    h += `<h3 class="sub">Lista validada frente al maestro (solo aviso, no se aplica)</h3>`;
+    if (i.nuevas.length) h += `<details class="cat"><summary><b>En la lista validada y no en el maestro</b> <span class="tab-n">${i.nuevas.length}</span></summary>${tabla(["Referencia", "Descripción", "Archivo"], i.nuevas.map(a => [a.ref, a.desc, a.archivo]), 300, 0)}</details>`;
+    if (i.litros.length) h += `<details class="cat"><summary><b>Litros distintos</b> <span class="tab-n">${i.litros.length}</span></summary>${tabla(["Referencia", "Maestro", "Lista validada"], i.litros.map(a => [a.ref, a.maestro, a.validada]))}</details>`;
+    if (i.desc.length) h += `<details class="cat"><summary><b>Descripciones distintas</b> <span class="tab-n">${i.desc.length}</span></summary>${tabla(["Referencia", "Maestro", "Lista validada"], i.desc.map(a => [a.ref, a.maestro, a.validada]))}</details>`;
+  }
+  $("#sinc-res").innerHTML = h;
+  const b = $("#sy");
+  if (b) b.onclick = () => { $("#sy-zona").innerHTML = `<p class="note"><b>¿Confirmas?</b> Se llevarán a la base de datos ${r.nuevas} referencias nuevas, ${r.desc} descripciones y ${r.litros} litros. Quedan anotados en el historial de cada referencia.</p><button class="btn" id="sy-si" type="button">Sí, llevar</button> <button class="btn" id="sy-no" type="button">Cancelar</button>`;
+    $("#sy-no").onclick = () => verSinc(marca);
+    $("#sy-si").onclick = async () => { try { const z = await api("/api/sincronizar_aplicar?m=" + encodeURIComponent(marca), {method: "POST"}); CACHE = {}; Object.keys(CADENA).forEach(k => delete CADENA[k]); RES = await api("/api/resumen"); await cargarSinc(); $("#sinc-res").innerHTML = `<p class="note">Hecho en ${esc(marca)}: ${z.aplicado.nuevas} nuevas, ${z.aplicado.desc} descripciones, ${z.aplicado.litros} litros.</p>`; } catch (e) { $("#sy-res").innerHTML = `<p class="note">Error: ${esc(e.message)}</p>`; } }; };
+  $("#sinc-res").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+async function vMaestros(){
+  const ms = await api("/api/maestros");
+  $("#view").innerHTML = `<h3 class="sub">Cambios hechos a mano en los Excel</h3><div id="sinc"><p class="note">Leyendo los Excel…</p></div><h3 class="sub">Del gestor a los Excel</h3><p class="note" style="margin-top:0">Los maestros Excel (<span class="mono">Archivos Maestros/</span>) son el destino final que leen otros proyectos. Aquí ves qué propone el gestor añadir (altas y notas) y, si lo confirmas, lo escribe con copia previa en <span class="mono">salidas/backup_&lt;fecha&gt;/</span>. No cambia el orden de columnas ni borra filas. Las referencias que solo existen en tarifas antiguas no entran en el maestro.</p>
+    ${tabla(["Marca", "Filas en el maestro", "Altas propuestas", "Notas nuevas", ""], ms.map(m => m.error ? [m.marca, m.error, "", "", ""] : [m.marca, m.filas_maestro, m.altas, m.notas, ""]), 20, -1)}<div id="res"></div>`;
+  cargarSinc();
+  document.querySelectorAll("#view tbody tr").forEach((tr, k) => { const m = ms[k]; if (m.error) return; tr.classList.add("row"); tr.onclick = () => verMaestro(m.marca); tr.querySelector("td:last-child").innerHTML = m.hay_cambios ? `<span class="badge b-MEDIA">hay cambios</span>` : `<span class="badge b-ACTIVA">al día</span>`; });
+}
+async function verMaestro(marca){
+  const d = await api("/api/maestro_diff?m=" + encodeURIComponent(marca)), r = d.resumen;
+  let h = `<div class="grp"><header><b>${esc(marca)}</b><span>${esc(r.archivo)}</span></header>${kpis([[r.filas_maestro, "filas hoy"], [r.altas, "altas"], [r.notas, "notas nuevas"], [r.en_maestro_no_en_bd, "en maestro y no en la BD"]])}`;
+  h += r.hay_cambios ? `<div id="ap-zona"><button class="btn" id="ap" type="button">Escribir en el maestro Excel…</button> <span class="hist">Hace copia antes de escribir.</span></div>` : `<p class="note">El maestro ya refleja lo que hay en la base de datos.</p>`;
+  h += `<div id="ap-res"></div></div>`;
+  if (d.altas.length) h += `<details class="cat" open><summary><b>Altas propuestas</b> <span class="tab-n">${d.altas.length}</span></summary>${tabla(["Referencia", "Descripción", "Litros", "Estado", "Nota"], d.altas.map(a => [a.ref, a.descripcion, a.litros, a.estado, a.nota]))}</details>`;
+  if (d.notas.length) h += `<details class="cat"><summary><b>Notas nuevas</b> <span class="tab-n">${d.notas.length}</span></summary>${tabla(["Referencia", "Estado", "Nota actual", "Nota que se añade"], d.notas.map(a => [a.ref, a.estado, a.nota_actual, a.nota_nueva]))}</details>`;
+  $("#res").innerHTML = h;
+  const b = $("#ap");
+  if (b) b.onclick = () => { $("#ap-zona").innerHTML = `<p class="note"><b>¿Confirmas?</b> Se escribirán ${r.altas} altas y ${r.notas} notas en ${esc(r.archivo)}. Se guarda antes una copia.</p><button class="btn" id="si" type="button">Sí, escribir</button> <button class="btn" id="no" type="button">Cancelar</button>`;
+    $("#no").onclick = () => verMaestro(marca);
+    $("#si").onclick = async () => { try { const x = await api("/api/maestro_aplicar?m=" + encodeURIComponent(marca), {method: "POST"}); $("#ap-res").innerHTML = `<p class="note">Hecho: ${x.aplicado.altas} altas y ${x.aplicado.notas} notas. Copia previa en ${esc(x.aplicado.copia)}.</p>`; $("#ap-zona").innerHTML = ""; vMaestros(); } catch (e) { $("#ap-res").innerHTML = `<p class="note">Error: ${esc(e.message)}</p>`; } }; };
+  $("#res").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+// ---------- CRUCES: exportar / importar ----------
+function crucesBarra(){
+  if (ESTATICO) return "";
+  return `<div class="grp" style="margin-top:12px"><header><b>Intercambio de cruces</b><span>Excel con una fila por grupo y una columna por marca</span></header>
+    <a class="btn" href="/api/cruces_xlsx" download>Exportar cruces a Excel</a>
+    <button class="btn" id="cr-imp" type="button">Importar cruces…</button><input type="file" id="cr-file" accept=".xlsx,.xlsm" hidden>
+    <p class="note" style="margin:8px 0 0">Importar solo añade grupos y actualiza celdas: no borra. Te enseño los cambios antes de aplicar. Vocabulario: SIN EQUIVALENCIA, EN OTROS FORMATOS, FUERA DE TARIFA, PENDIENTE DE CRUCE, SIN ACTUALIZAR, NO EN AD.</p><div id="cr-res"></div></div>`;
+}
+function ligarCruces(){
+  const b = $("#cr-imp"); if (!b) return;
+  const f = $("#cr-file"); b.onclick = () => f.click();
+  f.onchange = async () => { if (!f.files.length) return; $("#cr-res").innerHTML = `<p class="note">Leyendo ${esc(f.files[0].name)}…</p>`;
+    try { const r = await subirArchivo("/api/cruces_importar", f.files[0]); const s = r.resumen, d = r.detalle;
+      $("#cr-res").innerHTML = kpis([[s.grupos_archivo, "grupos en el archivo"], [s.grupos_nuevos, "grupos nuevos"], [s.celdas_cambian, "celdas que cambian"], [s.refs_no_en_bd, "referencias que no están en la BD"]]) +
+        (r.avisos.length ? `<p class="note">Avisos: ${esc(r.avisos.slice(0, 5).join(" · "))}</p>` : "") +
+        (d.cambios.length ? `<details class="cat"><summary><b>Celdas que cambian</b> <span class="tab-n">${d.cambios.length}</span></summary>${tabla(["Grupo", "Marca", "Antes", "Después"], d.cambios.map(c => [c.grupo, c.marca, c.antes, c.despues]))}</details>` : "") +
+        (d.nuevos.length ? `<details class="cat"><summary><b>Grupos nuevos</b> <span class="tab-n">${d.nuevos.length}</span></summary>${tabla(["Fila", "Gama", "Visco", "Celdas"], d.nuevos.map(n => [n.fila, n.gama, n.visco, Object.entries(n.celdas).map(([m, v]) => m + ": " + v).join(" · ")]), 300, -1)}</details>` : "") +
+        (d.refs_no_en_bd.length ? `<details class="cat"><summary><b>Referencias que no están en la BD</b> <span class="tab-n">${d.refs_no_en_bd.length}</span></summary><p class="note">Se aplican igual, pero conviene revisarlas.</p>${tabla(["Grupo", "Marca", "Referencia"], d.refs_no_en_bd.map(c => [c.grupo, c.marca, c.referencia]), 200, -1)}</details>` : "") +
+        ((s.grupos_nuevos || s.celdas_cambian) ? `<div id="cr-ap"><button class="btn" id="cr-aplicar" type="button">Aplicar a la base de datos…</button></div>` : `<p class="note">No hay cambios respecto a lo que ya tiene el gestor.</p>`);
+      const a = $("#cr-aplicar"); if (a) a.onclick = () => { $("#cr-ap").innerHTML = `<p class="note"><b>¿Confirmas?</b> Se añaden ${s.grupos_nuevos} grupos y se actualizan ${s.celdas_cambian} celdas. No se borra nada.</p><button class="btn" id="cr-si" type="button">Sí, aplicar</button> <button class="btn" id="cr-no" type="button">Cancelar</button>`;
+        $("#cr-no").onclick = () => render(); $("#cr-si").onclick = async () => { try { const x = await api("/api/cruces_aplicar?id=" + r.id, {method: "POST"}); CRUCES = null; $("#cr-ap").innerHTML = `<p class="note">Aplicado: ${x.aplicado.grupos_nuevos} grupos nuevos, ${x.aplicado.celdas_cambiadas} celdas.</p>`; } catch (e) { $("#cr-ap").innerHTML = `<p class="note">Error: ${esc(e.message)}</p>`; } }; };
+    } catch (e) { $("#cr-res").innerHTML = `<p class="note">${esc(e.message)}</p>`; } f.value = ""; };
+}
+
+const CAT = {
+  altas: ["Altas propuestas", "Referencias de la tarifa que el maestro no tiene.", ["ref","descripcion","litros","tipo","antiguas"], ["Referencia","Descripción","Litros","Origen","Sustituye a"]],
+  cambios: ["Cambios de código", "Antigua → nueva. Las ya registradas no se vuelven a aplicar.", ["antigua","nueva","estado","sku","ya"], ["Antigua","Nueva","Estado tarifa","SKU unificado","Ya registrado"]],
+  unificaciones: ["Unificaciones", "Una referencia nueva que sustituye a varias antiguas.", ["nueva","antiguas"], ["Nueva","Antiguas"]],
+  descatalogados: ["Descatalogados", "Estado abierto: se anota, no se da de baja.", ["ref","nombre","estado_bd","ya"], ["Referencia","Nombre","Estado actual","Ya registrado"]],
+  abiertos: ["Pendientes y temporales", "Estado abierto tal cual lo da Repsol.", ["ref","nueva","nombre","estado","ya"], ["Referencia","Nueva","Nombre","Estado tarifa","Ya registrado"]],
+  confirmadas: ["Confirmadas como activas", "Estaban sin verificar y la tarifa las confirma.", ["ref","nombre"], ["Referencia","Nombre"]],
+  no_aparecen: ["No aparecen en la tarifa", "Candidatas a baja. No se tocan hasta que lo confirmes.", ["ref","nombre","estado_bd"], ["Referencia","Nombre","Estado actual"]],
+  litros: ["Litros distintos", "Litros de la base de datos frente a los del nombre en tarifa. Solo aviso.", ["ref","bd","tarifa","nombre"], ["Referencia","En BD","En tarifa","Nombre"]],
+  descripciones: ["Descripciones a revisar", "Diferencias de redacción o posibles errores. Solo aviso; muchas son cosméticas.", ["ref","bd","tarifa"], ["Referencia","En BD","En tarifa"]]
+};
+const celda = v => Array.isArray(v) ? esc(v.join(" / ")) : v === true ? "sí" : v === false ? "" : esc(v ?? "");
+
+function informeHtml(imp){
+  const inf = imp.detalle.informe, r = inf.resumen, d = inf.detalle;
+  const pend = String(imp.estado).startsWith("COMPARADA (pendiente");
+  const aplicado = String(imp.estado).startsWith("APLICADA");
+  const nuevos = [["altas", r.altas], ["cambios", r.cambios_nuevos], ["descatalogados", r.descatalogados_nuevos], ["abiertos", r.abiertos_nuevos], ["confirmadas", r.confirmadas]];
+  let h = `<div class="grp"><header><b>${esc(imp.archivo)}</b><span>${esc(imp.marca_detectada)} · hoja ${esc(inf.hoja)} · ${r.filas_tarifa} filas</span></header>`;
+  h += `<div class="kpis" style="margin-bottom:12px">${[["altas", "altas"], ["cambios_nuevos", "cambios nuevos"], ["descatalogados_nuevos", "descatalogados nuevos"], ["abiertos_nuevos", "pendientes/temporales nuevos"], ["confirmadas", "confirmadas"], ["no_aparecen", "no aparecen"]].map(([k, t]) => `<span class="kpi"><b>${r[k]}</b>${t}</span>`).join("")}</div>`;
+  if (r.posible_cambio_alcance) h += `<p class="note"><b>Aviso:</b> esta tarifa tiene un tamaño muy distinto al habitual (${r.filas_tarifa} frente a ${r.activas_en_bd} activas en el sistema). Puede ser otro alcance (p. ej. solo automoción). Las referencias que "no aparecen" no son bajas.</p>`;
+  if (aplicado) h += `<p class="note">Aplicada a la base de datos: ${esc(imp.estado)}. ${imp.detalle.aplicado ? esc(JSON.stringify(imp.detalle.aplicado)) : ""}</p>`;
+  else if (!r.hay_cambios) h += `<p class="note">Sin cambios respecto a la base de datos: todo lo que trae esta tarifa ya está registrado.</p>`;
+  else h += `<div id="aplicar-zona"><button class="btn" id="aplicar" type="button">Aplicar al histórico…</button> <span class="hist">Escribe en la base de datos (referencias y eventos). Los maestros Excel no se tocan.</span></div>`;
+  h += `<div id="aplicar-res"></div></div>`;
+  h += Object.keys(CAT).map(k => { const [t, nota, campos, cab] = CAT[k]; const items = d[k] || []; if (!items.length) return "";
+    const lim = items.slice(0, 200);
+    return `<details class="cat"><summary><b>${esc(t)}</b> <span class="tab-n">${items.length}</span></summary><p class="note">${esc(nota)}</p><div class="tbl"><table><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${lim.map(it => `<tr>${campos.map((c, i) => `<td class="${i === 0 ? "mono" : ""}">${celda(it[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>${items.length > lim.length ? `<div class="more">Mostrando ${lim.length} de ${items.length}</div>` : ""}</div></details>`; }).join("");
+  return h;
+}
+
+async function verInforme(id){
+  const imp = await api("/api/importacion?id=" + id);
+  $("#res").innerHTML = imp.detalle.informe ? informeHtml(imp) : `<div class="grp"><b>${esc(imp.archivo)}</b><p class="note">${esc(imp.detalle.error_comparacion || "Todavía no sé comparar tarifas de este proveedor. Solo queda registrada.")}</p></div>`;
+  const b = $("#aplicar");
+  if (b) b.onclick = () => {
+    $("#aplicar-zona").innerHTML = `<p class="note"><b>¿Confirmas?</b> Se añadirán altas y eventos al histórico en la base de datos. No se borra nada.</p><button class="btn" id="si" type="button">Sí, aplicar</button> <button class="btn" id="no" type="button">Cancelar</button>`;
+    $("#no").onclick = () => verInforme(id);
+    $("#si").onclick = async () => { try { const r = await api("/api/aplicar?id=" + id, {method: "POST"}); CACHE = {}; Object.keys(CADENA).forEach(k => delete CADENA[k]); CRUCES = null; RES = await api("/api/resumen"); await verInforme(id); $("#aplicar-res").innerHTML = `<p class="note">Aplicado: ${esc(JSON.stringify(r.aplicado))}</p>`; refrescarRecibidas(); } catch (e) { $("#aplicar-res").innerHTML = `<p class="note">Error: ${esc(e.message)}</p>`; } };
+  };
+  $("#res").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+async function refrescarRecibidas(){
+  const imp = (await api("/api/importaciones")).filter(i => !i.tipo || i.tipo === "tarifa");
+  $("#recibidas").innerHTML = imp.length ? `<div class="tbl"><table><thead><tr><th>Fecha</th><th>Archivo</th><th>Proveedor</th><th>Estado</th><th></th></tr></thead><tbody>${imp.map(i => `<tr><td class="mono">${esc(i.fecha)}</td><td>${esc(i.archivo)}<br><small class="hist">${(i.detalle.hojas || []).map(h => esc(h.nombre) + " (" + h.filas + ")").join(" · ")}</small></td><td>${i.marca_detectada ? esc(i.marca_detectada) : '<span class="hist">sin identificar</span>'}</td><td><span class="hist">${esc(i.estado)}</span>${i.resumen ? `<br><small class="hist">${i.resumen.altas} altas · ${i.resumen.cambios_nuevos} cambios nuevos</small>` : ""}</td><td><button class="btn" data-inf="${i.id}" type="button">Ver informe</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="note">Todavía no se ha recibido ninguna tarifa.</p>`;
+  document.querySelectorAll("[data-inf]").forEach(b => b.onclick = () => verInforme(b.dataset.inf));
+}
+
+async function vTarifas(){
+  $("#view").innerHTML = `<div class="drop" id="drop" tabindex="0"><b>Arrastra aquí una tarifa</b><span>Excel (.xlsx) de cualquier proveedor. Se guarda una copia y se identifica el proveedor. Las de Repsol se comparan con la base de datos y te enseño el informe antes de aplicar nada.</span><input type="file" id="file" accept=".xlsx,.xlsm" hidden multiple><button class="btn" id="pick" type="button">o elegir archivo</button></div><div id="res"></div><h3 class="sub">Recibidas</h3><div id="recibidas"></div><h3 class="sub">Histórico cargado (tarifas antiguas)</h3><div id="histcarg"></div>`;
+  await refrescarRecibidas();
+  try { const hs = await api("/api/historico");
+    $("#histcarg").innerHTML = hs.length ? `<div class="tbl"><table><thead><tr><th>Marca</th><th class="num">Tarifas</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>${hs.map(h => `<tr><td>${esc(h.marca)}</td><td class="num">${h.fotos}</td><td class="mono">${esc(h.desde)}</td><td class="mono">${esc(h.hasta)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="note">Todavía no hay histórico cargado.</p>`;
+  } catch (e) { $("#histcarg").innerHTML = ""; }
+  const drop = $("#drop"), file = $("#file");
+  const subir = async files => { for (const f of files) {
+    $("#res").innerHTML = `<p class="note">Subiendo y comparando ${esc(f.name)}…</p>`;
+    try { const r = await api("/api/tarifa", {method: "POST", headers: {"X-Filename": encodeURIComponent(f.name)}, body: f}); await verInforme(r.id); }
+    catch (e) { $("#res").innerHTML = `<p class="note">Error: ${esc(e.message)}</p>`; } }
+    refrescarRecibidas(); };
+  $("#pick").onclick = () => file.click(); file.onchange = () => file.files.length && subir([...file.files]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("on"); }; drop.ondragleave = () => drop.classList.remove("on");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("on"); if (e.dataTransfer.files.length) subir([...e.dataTransfer.files]); };
+}
+
+async function openDetail(marca, ref){
+  const d = $("#detail"); d.hidden = false; d.innerHTML = `<p class="note">Cargando…</p>`;
+  let x; try { x = await api(`/api/ref?m=${encodeURIComponent(marca)}&r=${encodeURIComponent(ref)}`); } catch (e) { d.innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+  const r = x.ficha;
+  let h = `<button class="btn x" id="close" type="button" aria-label="Cerrar">Cerrar</button><h2 class="mono">${esc(ref)}</h2><div>${esc(marca)} ${r ? badge(r.estado) : ""}</div>`;
+  if (r){
+    h += `<h3>Ficha</h3><dl class="kv"><dt>Descripción</dt><dd>${esc(r.descripcion)}</dd><dt>Litros</dt><dd>${esc(r.litros)}</dd>${r.excl_turfview ? "<dt>Turfview</dt><dd>excluida</dd>" : ""}</dl>`;
+    if (x.vida) h += `<h3>Presencia en tarifas</h3><dl class="kv"><dt>Primera vez</dt><dd>${esc(x.vida.primera)}</dd><dt>Última vez</dt><dd>${esc(x.vida.ultima)}${x.vida.en_ultima ? " (está en la última tarifa cargada)" : ""}</dd><dt>Tarifas</dt><dd>${x.vida.fotos_presente} de ${x.vida.fotos_total} cargadas</dd></dl>`;
+    h += `<h3>Historial (${x.eventos.length})</h3>` + (x.eventos.length ? `<ol class="tl">${x.eventos.map(e => `<li><span class="d">${esc(e.fecha || "sin fecha")}</span> <span class="k">${esc(e.tipo)}</span><br>${e.vinc_ref ? `<button class="link" data-m="${esc(e.vinc_marca)}" data-r="${esc(e.vinc_ref)}"><span class="mono">${esc(e.vinc_ref)}</span><span class="t">${esc(e.texto)}</span></button>` : esc(e.texto)}<span class="s">Fuente: ${esc(e.fuente)}</span></li>`).join("")}</ol>` : `<p class="note">Sin eventos registrados. Está en el maestro, pero ninguna tarifa ni regla la ha tocado todavía.</p>`);
+  } else h += `<p class="note">Esta referencia no está en el maestro de ${esc(marca)}.</p>`;
+  if (x.cruces.length) h += `<h3>Cruces con otras marcas</h3>` + x.cruces.map(g => { const otros = g.items.filter(i => i.estado_cruce === "REF" && i.ref && !(i.marca === marca && norm(i.ref) === norm(ref)));
+    return `<div class="grp"><b>${esc(g.gama)} ${esc(g.visco)}</b> <span class="note">${esc(g.id)}</span><div class="cells" style="margin-top:8px">${otros.map(i => `<div class="cell"><small>${esc(i.marca)}</small><button class="link mono" style="border:0;padding:0;width:auto" data-m="${esc(i.marca)}" data-r="${esc(i.ref)}">${esc(i.ref)}</button></div>`).join("") || '<span class="note">Sin otras marcas cruzadas.</span>'}</div></div>`; }).join("");
+  d.innerHTML = h; d.scrollTop = 0; $("#close").focus();
+}
+
+function bind(){
+  const q = $("#q"); if (q) q.oninput = () => { st.q = q.value; st.n = PAGE; render(true); };
+  ["estado","hist","gama","cm","sev","tipo"].forEach(k => { const e = $("#" + k); if (e) e.onchange = () => { st[k] = e.value; st.n = PAGE; render(); }; });
+  ligarRefs($("#view"), 0);
+}
+// enlaza los elementos con data-r (filas y botones de referencia) para abrir su ficha; "desde" evita repasar las ya enlazadas
+function ligarRefs(raiz, desde){
+  const nodos = raiz.id === "cuerpo-lista" ? [...raiz.children].slice(desde) : [raiz];
+  nodos.forEach(n => { if (n.dataset && n.dataset.r) enlazar(n); n.querySelectorAll("[data-r]").forEach(enlazar); });
+}
+function enlazar(e){
+  const go = ev => { ev.stopPropagation(); openDetail(e.dataset.m, e.dataset.r); };
+  e.onclick = go;
+  if (e.tagName === "TR") e.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); go(ev); } };
+}
+document.addEventListener("click", ev => { const t = ev.target.closest("#detail [data-r]"); if (t) openDetail(t.dataset.m, t.dataset.r); if (ev.target.id === "close") $("#detail").hidden = true; });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") $("#detail").hidden = true; });
+$("#tabs").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; st.tab = b.dataset.t; st.q = ""; st.estado = ""; st.hist = ""; st.n = PAGE; st.sev = ""; st.tipo = ""; st.cm = ""; st.gama = ""; $("#detail").hidden = true; try { location.hash = slug(st.tab); } catch (e) {} render(); };
+init().catch(e => { $("#view").innerHTML = `<p class="note">No se pudo conectar con la base de datos: ${esc(e.message)}</p>`; });
+</script>
