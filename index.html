@@ -11,7 +11,7 @@
   --accent:#E20613; --accent-dim:rgba(226,6,19,.08); --accent-soft:rgba(226,6,19,.06);
   --ok:#2e7d32; --ok-bg:rgba(46,125,50,.12); --info:#002D5A; --info-bg:rgba(0,45,90,.1);
   --warn:#b45309; --warn-bg:rgba(180,83,9,.12); --bad:#d00014; --bad-bg:rgba(208,0,20,.1); --off:#4a5568; --off-bg:#e8e8e8;
-  --shadow-float:0 4px 16px rgba(15,23,42,.08),0 1px 3px rgba(15,23,42,.06);
+  --shadow-float:0 4px 20px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3);
   --f-head:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --f-body:var(--f-head); --f-mono:var(--f-head);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -188,7 +188,7 @@ const api = async (u, o) => { if (ESTATICO) return apiEstatica(u); const r = awa
 const PAGE = 120;
 const ORDEN = ["Repsol","Castrol","AD Parts","AD Standard","Eni Live","Racing Oil","Shell"];
 let RES, TABS = [], CACHE = {}, CRUCES = null;
-const st = {tab: "", q: "", estado: "", hist: "", n: PAGE, gama: "", cm: "", sev: "", tipo: ""};
+const st = {tab: "", q: "", estado: "", hist: "", n: PAGE, gama: "", cm: "", sev: "", tipo: "", tar: null};
 const slug = s => s.replace(/ /g, "-");
 const opts = (list, sel, all) => `<option value="">${all}</option>` + list.map(v => `<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(pretty(v))}</option>`).join("");
 const match = (q, ...f) => !q || f.some(x => norm(x).includes(norm(q)));
@@ -205,12 +205,12 @@ async function init(){
   RES = await api("/api/resumen");
   try { const v = await api("/api/version"); $("#ver").textContent = "v" + v.version; } catch (e) {}
   const ms = RES.marcas.sort((a,b) => ORDEN.indexOf(a.marca) - ORDEN.indexOf(b.marca));
-  TABS = ["Inicio", ...ms.map(m => m.marca), "Cruces", "Incidencias", ...(ESTATICO ? [] : ["Skrit", "Maestros", "Tarifas"])];
+  TABS = ["Inicio", ...ms.map(m => m.marca), "Cruces", "Incidencias", "Skrit", "Maestros", "Tarifas"];
   const tot = ms.reduce((a,m) => a + m.n, 0), hist = ms.reduce((a,m) => a + m.con_hist, 0);
   $("#kpis").innerHTML = kpiGrupos([["Catálogo", [[tot,"referencias"],[ms.length,"marcas"]]], ["Datos", [[hist,"con historial"],[RES.grupos,"grupos de cruce"]]]]);
   $("#tabs").innerHTML = TABS.map(t => { const m = ms.find(x => x.marca === t); return `<button role="tab" data-t="${esc(t)}">${navIcon(t)}${esc(t)}${m ? `<span class="tab-n">${m.n}</span>` : ""}</button>`; }).join("");
   $("#foot").innerHTML = `Base de datos local importada el ${esc(RES.importado)}. Sin precios. El historial recoge las tarifas cargadas (ver pestaña Tarifas); "no aparece" en una tarifa no significa baja.`;
-  if (ESTATICO) $("#foot").innerHTML = `Versión de consulta, datos del ${esc(RES.importado)}. El historial recoge las tarifas cargadas; "no aparece" en una tarifa no significa baja.`;
+  if (ESTATICO) $("#foot").innerHTML = `Versión de consulta, datos del ${esc(RES.importado)}. El historial recoge las tarifas cargadas (ver pestaña Tarifas); "no aparece" en una tarifa no significa baja.`;
   let h = ""; try { h = decodeURIComponent(location.hash.slice(1)).replace(/-/g, " "); } catch (e) {}
   st.tab = TABS.includes(h) ? h : TABS[0];
   $("#theme").onclick = () => { const r = document.documentElement, dark = (matchMedia("(prefers-color-scheme: dark)").matches && r.dataset.theme !== "light") || r.dataset.theme === "dark"; r.dataset.theme = dark ? "light" : "dark"; };
@@ -317,7 +317,7 @@ function vCross(){
 // ---------- utilidades de tabla ----------
 const fmt = v => v === null || v === undefined ? "" : typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString("es-ES") : String(v)) : v;
 function tabla(cab, filas, lim = 300, claseMono = 0){
-  const l = filas.slice(0, lim);
+  const l = filas.slice(0, ESTATICO ? 5000 : lim);
   return `<div class="tbl"><table><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${l.map(f => `<tr>${f.map((c, i) => `<td class="${i === claseMono ? "mono" : ""}">${esc(fmt(c))}</td>`).join("")}</tr>`).join("")}</tbody></table>${filas.length > l.length ? `<div class="more">Mostrando ${l.length} de ${filas.length}. Descarga el Excel para verlas todas.</div>` : ""}</div>`;
 }
 const kpis = pares => `<div class="kpis" style="margin:10px 0">${pares.filter(p => p[0] !== 0 && p[0] !== false && p[0] !== undefined).map(([n, t]) => `<span class="kpi"><b>${typeof n === "number" ? n.toLocaleString("es-ES") : esc(n)}</b>${esc(t)}</span>`).join("")}</div>`;
@@ -388,7 +388,7 @@ async function vInicio(){
     else irA(g);
   });
 }
-function irA(tab){ st.tab = tab; st.q = ""; st.estado = ""; st.hist = ""; st.n = PAGE; $("#detail").hidden = true; try { location.hash = slug(tab); } catch (e) {} render(); }
+function irA(tab){ st.tar = null; st.tab = tab; st.q = ""; st.estado = ""; st.hist = ""; st.n = PAGE; $("#detail").hidden = true; try { location.hash = slug(tab); } catch (e) {} render(); }
 
 // ---------- INCIDENCIAS ----------
 // ---------- Lista con scroll continuo (sin botón "Ver más") ----------
@@ -461,7 +461,48 @@ async function cargarCarpetaSkrit(){
     catch (e) { $("#res").innerHTML = `<p class="note">${esc(e.message)}</p>`; } });
 }
 
+// ---------- Skrit, Maestros y Tarifas en la web pública (solo lectura, sin stock ni precios) ----------
+async function vSkritWeb(){
+  const datos = await leerDatos("skrit");
+  $("#view").innerHTML = `<p class="note" style="margin-top:14px">Listados de Skrit cruzados con el sistema, a la fecha de cada cruce. Pulsa uno para ver el detalle. No incluye stock.</p>
+    <div class="tbl"><table><thead><tr><th>Fecha del cruce</th><th>Archivo</th><th>Marca</th></tr></thead><tbody>${datos.map(d => `<tr class="row" tabindex="0"><td class="mono">${esc(d.fecha.slice(0, 10))}</td><td>${esc(d.archivo)}</td><td>${esc(d.marca)}</td></tr>`).join("")}</tbody></table></div><div id="res"></div>`;
+  document.querySelectorAll("#view tbody tr").forEach((tr, k) => {
+    const ver = () => { const d = datos[k];
+      $("#res").innerHTML = `<div class="grp"><header><b>${esc(d.archivo)}</b><span>cruce del ${esc(d.fecha.slice(0, 10))}</span></header></div>` + d.informes.map(inf => { const r = inf.resumen;
+        return `<h3 class="sub">${esc(inf.marca)}</h3>` + kpis([[r.en_skrit, "en Skrit"], [r.ok, "coinciden"], [r.obsoletas, "obsoletas"], [r.turfview, "impacto Turfview"], [r.desconocidas, "desconocidas"], [r.faltan, "faltan en Skrit"], [r.litros, "litros distintos"]]) + categoriasHtml(inf.categorias); }).join("");
+      $("#res").scrollIntoView({behavior: "smooth", block: "start"}); };
+    tr.onclick = ver; tr.onkeydown = e => { if (e.key === "Enter") ver(); }; });
+}
+async function vMaestrosWeb(){
+  const datos = await leerDatos("maestros");
+  const m = datos.find(x => x.marca === st.cm) || datos[0];
+  const rows = m.filas.filter(f => match(st.q, f[0], f[1]));
+  const sel = `<select id="cm" aria-label="Maestro">${datos.map(x => `<option ${x === m ? "selected" : ""}>${esc(x.marca)}</option>`).join("")}</select>`;
+  const fila = f => `<tr class="row" tabindex="0" data-m="${esc(m.marca)}" data-r="${esc(f[0])}"><td class="mono">${esc(f[0])}</td><td>${esc(f[1])}</td><td class="num">${esc(fmt(f[2]))}</td><td><small class="hist">${esc(f[3])}</small></td></tr>`;
+  $("#view").innerHTML = bar(sel, rows.length, m.filas.length) + listaHtml(rows, `<th>Referencia</th><th>Descripción</th><th class="num">Litros</th><th>Notas</th>`, fila);
+}
+async function vTarifasWeb(){
+  const datos = await leerDatos("tarifas");
+  const fecha = t => esc(t.fecha) + (t.exactitud !== "DIA" ? " (aprox.)" : "");
+  if (st.tar !== null) {
+    const t = datos[st.tar];
+    const rows = t.cambios.filter(c => match(st.q, c[0], c[2]));
+    const fila = c => `<tr class="row" tabindex="0" data-m="${esc(t.marca)}" data-r="${esc(c[0])}"><td class="mono">${esc(c[0])}</td><td>${esc(c[1])}</td><td>${esc(c[2])}</td></tr>`;
+    $("#view").innerHTML = bar(`<button class="btn" id="volver" type="button">← Todas las tarifas</button>`, rows.length, t.cambios.length) +
+      `<div class="grp"><header><b>${esc(t.marca)} · ${fecha(t)}</b><span>${esc(t.archivo)} · ${t.refs} referencias</span></header><p class="note">Cambios detectados en esta tarifa respecto a las anteriores.</p></div>` +
+      (t.cambios.length ? listaHtml(rows, "<th>Referencia</th><th>Cambio</th><th>Descripción</th>", fila) : `<p class="note">Sin cambios registrados para esta tarifa.</p>`);
+    $("#volver").onclick = () => { st.tar = null; st.q = ""; render(); };
+    return;
+  }
+  const marcas = [...new Set(datos.map(t => t.marca))].sort();
+  const rows = datos.map((t, k) => ({...t, k})).filter(t => (!st.cm || t.marca === st.cm) && match(st.q, t.archivo, t.fecha, ...t.cambios.map(c => c[0])));
+  $("#view").innerHTML = bar(`<select id="cm" aria-label="Marca">${opts(marcas, st.cm, "Todas las marcas")}</select>`, rows.length, datos.length) +
+    `<div class="tbl"><table><thead><tr><th>Fecha</th><th>Marca</th><th>Tarifa</th><th class="num">Referencias</th><th class="num">Altas</th><th class="num">No aparecen</th></tr></thead><tbody>${rows.map(t => `<tr class="row" tabindex="0" data-t="${t.k}"><td class="mono">${fecha(t)}</td><td>${esc(t.marca)}</td><td>${esc(t.archivo)}</td><td class="num">${t.refs}</td><td class="num">${t.altas}</td><td class="num">${t.no_aparecen}</td></tr>`).join("")}</tbody></table></div>`;
+  document.querySelectorAll("#view tr[data-t]").forEach(tr => { const ver = () => { st.tar = +tr.dataset.t; st.q = ""; render(); }; tr.onclick = ver; tr.onkeydown = e => { if (e.key === "Enter") ver(); }; });
+}
+
 async function vSkrit(){
+  if (ESTATICO) return vSkritWeb();
   const marcas = RES.marcas.map(m => m.marca).sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
   $("#view").innerHTML = `<p class="note" style="margin-top:14px">Sube el listado que exportes de Skrit (Excel o CSV, sin precios). Se guarda en <span class="mono">Skrit/&lt;fecha&gt;/</span> (fuera de git), se detectan las columnas y se cruza con el sistema: obsoletas, desconocidas, faltas, stock e impacto en Turfview.</p>
     <div class="bar"><label for="sk-marca" class="hist">Marca del listado:</label><select id="sk-marca"><option value="">La detecto yo (columna Marca o nombre del archivo)</option>${marcas.map(m => `<option>${esc(m)}</option>`).join("")}</select></div>
@@ -513,6 +554,7 @@ async function verSinc(marca){
 }
 
 async function vMaestros(){
+  if (ESTATICO) return vMaestrosWeb();
   const ms = await api("/api/maestros");
   $("#view").innerHTML = `<h3 class="sub">Cambios hechos a mano en los Excel</h3><div id="sinc"><p class="note">Leyendo los Excel…</p></div><h3 class="sub">Del gestor a los Excel</h3><p class="note" style="margin-top:0">Los maestros Excel (<span class="mono">Archivos Maestros/</span>) son el destino final que leen otros proyectos. Aquí ves qué propone el gestor añadir (altas y notas) y, si lo confirmas, lo escribe con copia previa en <span class="mono">salidas/backup_&lt;fecha&gt;/</span>. No cambia el orden de columnas ni borra filas. Las referencias que solo existen en tarifas antiguas no entran en el maestro.</p>
     ${tabla(["Marca", "Filas en el maestro", "Altas propuestas", "Notas nuevas", ""], ms.map(m => m.error ? [m.marca, m.error, "", "", ""] : [m.marca, m.filas_maestro, m.altas, m.notas, ""]), 20, -1)}<div id="res"></div>`;
@@ -608,6 +650,7 @@ async function refrescarRecibidas(){
 }
 
 async function vTarifas(){
+  if (ESTATICO) return vTarifasWeb();
   $("#view").innerHTML = `<div class="drop" id="drop" tabindex="0"><b>Arrastra aquí una tarifa</b><span>Excel (.xlsx) de cualquier proveedor. Se guarda una copia y se identifica el proveedor. Las de Repsol se comparan con la base de datos y te enseño el informe antes de aplicar nada.</span><input type="file" id="file" accept=".xlsx,.xlsm" hidden multiple><button class="btn" id="pick" type="button">o elegir archivo</button></div><div id="res"></div><h3 class="sub">Recibidas</h3><div id="recibidas"></div><h3 class="sub">Histórico cargado (tarifas antiguas)</h3><div id="histcarg"></div>`;
   await refrescarRecibidas();
   try { const hs = await api("/api/historico");
@@ -656,6 +699,6 @@ function enlazar(e){
 }
 document.addEventListener("click", ev => { const t = ev.target.closest("#detail [data-r]"); if (t) openDetail(t.dataset.m, t.dataset.r); if (ev.target.id === "close") $("#detail").hidden = true; });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") $("#detail").hidden = true; });
-$("#tabs").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; st.tab = b.dataset.t; st.q = ""; st.estado = ""; st.hist = ""; st.n = PAGE; st.sev = ""; st.tipo = ""; st.cm = ""; st.gama = ""; $("#detail").hidden = true; try { location.hash = slug(st.tab); } catch (e) {} render(); };
+$("#tabs").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; st.tar = null; st.tab = b.dataset.t; st.q = ""; st.estado = ""; st.hist = ""; st.n = PAGE; st.sev = ""; st.tipo = ""; st.cm = ""; st.gama = ""; $("#detail").hidden = true; try { location.hash = slug(st.tab); } catch (e) {} render(); };
 init().catch(e => { $("#view").innerHTML = `<p class="note">No se pudo conectar con la base de datos: ${esc(e.message)}</p>`; });
 </script>
